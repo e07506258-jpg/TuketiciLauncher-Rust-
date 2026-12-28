@@ -1,0 +1,57 @@
+name: Windows Setup
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'source-*.part'
+      - '.github/workflows/build-setup-from-parts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore source
+        shell: pwsh
+        run: |
+          $parts = @(Get-ChildItem -File -Filter 'source-*.part' | Sort-Object Name)
+          if ($parts.Count -ne 4) { throw 'Four source parts are required.' }
+          $out = [IO.File]::Create("$PWD/source.zip")
+          try {
+            foreach ($part in $parts) {
+              $inputFile = [IO.File]::OpenRead($part.FullName)
+              try { $inputFile.CopyTo($out) } finally { $inputFile.Dispose() }
+            }
+          } finally { $out.Dispose() }
+          Expand-Archive -LiteralPath source.zip -DestinationPath launcher-source
+          if (!(Test-Path launcher-source/Cargo.toml)) { throw 'Source archive is invalid.' }
+      - name: Install Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default stable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build setup
+        shell: pwsh
+        working-directory: launcher-source
+        run: ./tools/build_windows_installer.ps1
+      - name: Upload setup
+        uses: actions/upload-artifact@v7
+        with:
+          name: TuketiciLauncher-Windows-Setup
+          path: launcher-source/dist/*-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
