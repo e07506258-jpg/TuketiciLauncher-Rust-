@@ -1,0 +1,12 @@
+/target/
+/bin/
+/dist/
+*.log
+.env
+.env.*
+!.env.example
+*.pdb
+*.ilk
+*.user
+.idea/
+.vscode/
