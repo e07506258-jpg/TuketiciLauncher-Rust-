@@ -29,6 +29,7 @@ jobs:
           } finally { $out.Dispose() }
           Expand-Archive -LiteralPath source.zip -DestinationPath launcher-source
           if (!(Test-Path launcher-source/Cargo.toml)) { throw 'Source archive is invalid.' }
+          Add-Content -LiteralPath launcher-source/Cargo.toml -Value "`n[workspace]" -Encoding utf8
       - name: Install Rust
         shell: pwsh
         run: |
